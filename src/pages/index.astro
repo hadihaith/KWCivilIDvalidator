@@ -69,7 +69,7 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
                 <label for="civil-id">Civil ID number</label>
                 <div class="input-frame">
                   <span class="input-icon"><Icon name="hash" size={19} /></span>
-                  <input id="civil-id" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="0000 0000 0000" aria-describedby="id-hint id-error" required />
+                  <input id="civil-id" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="Enter 12 digits" aria-describedby="id-hint id-error" required />
                   <span class="format-tag" id="id-count" aria-hidden="true">0 / 12</span>
                 </div>
                 <p class="field-hint" id="id-hint">Enter your 12-digit Civil ID. Matching IDs are stored on the server.</p>

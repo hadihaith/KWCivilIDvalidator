@@ -42,7 +42,7 @@ A Kuwait Civil ID number has 12 digits. The last digit is a **check digit**. The
 
 ### Worked example
 
-Take the synthetic example `000000000027`. The first 10 digits are zero, and the 11th is `2`. Its weight is `2`, so the weighted sum is `2 × 2 = 4`. Dividing 4 by 11 leaves a remainder of 4, so the expected check digit is `11 − 4 = 7`. The entered number ends in `7`, so it passes. Changing the ending to `8` would fail the check because the first 11 digits still produce `7`.
+Start with the June 4, 2005 prefix `3050604` and the example serial `1234`. Applying the weights to `30506041234` gives a sum of `159`. Dividing `159` by `11` leaves a remainder of `5`, so the check digit is `11 − 5 = 6`. The generated example `305060412346` passes. Changing its last digit to `7` makes it fail.
 
 A passing checksum confirms that the digits follow the checksum rule. Confirming that a Civil ID was issued requires an official record.
 

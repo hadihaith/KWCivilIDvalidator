@@ -93,8 +93,7 @@ const checkButton = validationForm.querySelector<HTMLButtonElement>('[type="subm
 const validationUrl = import.meta.env.PUBLIC_VALIDATION_API_URL
   || "https://kwcivilid-woad.vercel.app/api/v1/validate/";
 
-// These fixtures begin with an impossible date and exercise only the result UI.
-const sample = { matching: "000000000027", mismatching: "000000000028" };
+const sample = { stem: "30506041234", weightedSum: 159, expectedDigit: 6, mismatchDigit: 7 };
 const storageNotes = {
   recorded: "Saved on the server.",
   skipped: "Double-check the number and try again.",
@@ -102,6 +101,7 @@ const storageNotes = {
   unconfirmed: "The validator could not confirm that the record was saved.",
 };
 let pendingCheck: AbortController | undefined;
+let activeExample: string | undefined;
 
 interface ChecksumResult {
   checksum_matches: boolean;
@@ -137,7 +137,7 @@ function showChecksumResult(result: ChecksumResult, example = false) {
   const matching = result.checksum_matches;
   const label = example ? "Worked example" : "Check complete";
   const note = example
-    ? "Worked example using a synthetic number."
+    ? "Worked example using the June 4, 2005 birth-date prefix."
     : result.expected_check_digit === null
       ? "The calculated value cannot fit in one digit."
       : storageNotes[result.statistics];
@@ -165,20 +165,23 @@ function showChecksumResult(result: ChecksumResult, example = false) {
 
 function showIdExample(matching: boolean) {
   cancelPendingCheck();
-  civilId.value = matching ? sample.matching : sample.mismatching;
+  const enteredDigit = matching ? sample.expectedDigit : sample.mismatchDigit;
+  activeExample = `${sample.stem}${enteredDigit}`;
+  civilId.value = activeExample;
   updateCount();
   setFieldError(civilId, "");
   showChecksumResult({
     checksum_matches: matching,
-    weighted_sum: 4,
-    expected_check_digit: 7,
-    entered_check_digit: matching ? 7 : 8,
+    weighted_sum: sample.weightedSum,
+    expected_check_digit: sample.expectedDigit,
+    entered_check_digit: enteredDigit,
     statistics: "skipped",
   }, true);
 }
 
 civilId.addEventListener("input", () => {
   cancelPendingCheck();
+  activeExample = undefined;
   updateCount();
   setFieldError(civilId, "");
   validationResult.reset();
@@ -199,10 +202,7 @@ validationForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  if (number === sample.matching || number === sample.mismatching) {
-    showIdExample(number === sample.matching);
-    return;
-  }
+  if (number === activeExample) return;
 
   if (!import.meta.env.DEV && location.protocol !== "https:") {
     validationResult.show("live-unavailable", "HTTPS required", (content) => {
