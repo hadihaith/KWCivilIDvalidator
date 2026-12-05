@@ -292,36 +292,47 @@ function downloadCandidates(candidates: string[], date: string) {
 }
 
 function showCandidates({ prefix, candidates }: CandidateResult, date: string) {
-  const total = formatCount.format(candidates.length);
-  reverseResult.show("reverse-results", `${total} candidates`, (content) => {
+  reverseResult.show("reverse-results", `${formatCount.format(candidates.length)} candidates`, (content) => {
     content.querySelector("[data-birth-prefix]")!.textContent = prefix;
-    const list = content.querySelector("[data-candidate-list]")!;
+    const search = content.querySelector<HTMLInputElement>("#candidate-search")!;
+    const list = content.querySelector<HTMLElement>("[data-candidate-list]")!;
     const range = content.querySelector("[data-page-range]")!;
     const previous = content.querySelector<HTMLButtonElement>("[data-previous-page]")!;
     const next = content.querySelector<HTMLButtonElement>("[data-next-page]")!;
+    let matches = candidates;
     let start = 0;
 
     function renderPage() {
-      const end = Math.min(start + candidatePageSize, candidates.length);
-      list.replaceChildren(...candidates.slice(start, end).map((id) => {
+      const end = Math.min(start + candidatePageSize, matches.length);
+      const total = formatCount.format(matches.length);
+      list.replaceChildren(...matches.slice(start, end).map((id) => {
         const item = document.createElement("li");
         const code = document.createElement("code");
         code.textContent = id;
         item.append(code);
         return item;
       }));
-      range.textContent = `${formatCount.format(start + 1)}–${formatCount.format(end)} of ${total}`;
+      list.hidden = matches.length === 0;
+      range.textContent = matches.length === 0
+        ? "No matching candidates"
+        : `${formatCount.format(start + 1)}–${formatCount.format(end)} of ${total}`;
       previous.setAttribute("aria-disabled", String(start === 0));
-      next.setAttribute("aria-disabled", String(end === candidates.length));
+      next.setAttribute("aria-disabled", String(end === matches.length));
     }
 
+    search.addEventListener("input", () => {
+      const query = normalizeId(search.value);
+      matches = query ? candidates.filter((id) => id.includes(query)) : candidates;
+      start = 0;
+      renderPage();
+    });
     previous.addEventListener("click", () => {
       if (start === 0) return;
       start -= candidatePageSize;
       renderPage();
     });
     next.addEventListener("click", () => {
-      if (start + candidatePageSize >= candidates.length) return;
+      if (start + candidatePageSize >= matches.length) return;
       start += candidatePageSize;
       renderPage();
     });

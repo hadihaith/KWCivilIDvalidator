@@ -22,7 +22,7 @@ In the DNS zone for `hadihaidar.tech`, point the `civilid` CNAME to `hadihaith.g
 ## Civil ID tools
 
 - **Validate ID** accepts Western, Arabic-Indic, and Eastern Arabic-Indic numerals and sends the normalized number to Django. Django checks the encoded birth date and checksum, then saves numbers that pass both checks in a private Appwrite table.
-- **Reverse lookup** sends a birth date to Django and shows all 12-digit candidates with that date prefix and a matching checksum. Browse the results or download the complete list as a text file. Dates start on January 1, 1900. The lookup computes results without using the Appwrite table.
+- **Reverse lookup** sends a birth date to Django and shows all 12-digit candidates with that date prefix and a matching checksum. Search the results by any part of the number, or download the complete list as a text file. Dates start on January 1, 1900. The lookup computes results without using the Appwrite table.
 
 The validation examples run in the browser. Both live tools require HTTPS on the deployed site.
 

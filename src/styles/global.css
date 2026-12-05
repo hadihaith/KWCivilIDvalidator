@@ -536,6 +536,8 @@ fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .breakdown dt { color: var(--muted); font-size: .73rem; font-weight: 720; }
 .breakdown dd { margin: 3px 0 0; font: 700 1.05rem var(--mono); }
 .result-action { justify-self: start; padding-block: 2px; }
+.candidate-search .input-frame { min-height: 42px; }
+.candidate-search input { height: 40px; font-size: .875rem; }
 .candidate-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));

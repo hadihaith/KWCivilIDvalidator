@@ -237,7 +237,14 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
             <p>Each candidate passes the checksum. Only an official record can confirm issuance.</p>
           </div>
         </div>
-        <ul class="candidate-list" aria-label="Possible Civil ID numbers" data-candidate-list></ul>
+        <div class="field candidate-search">
+          <label for="candidate-search">Search candidates</label>
+          <div class="input-frame">
+            <span class="input-icon"><Icon name="hash" size={17} /></span>
+            <input id="candidate-search" type="search" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Enter any part of the number" aria-controls="reverse-candidates" />
+          </div>
+        </div>
+        <ul id="reverse-candidates" class="candidate-list" aria-label="Possible Civil ID numbers" data-candidate-list></ul>
         <nav class="candidate-pages" aria-label="Candidate pages">
           <button class="text-button" type="button" data-previous-page>Previous</button>
           <p data-page-range role="status"></p>
