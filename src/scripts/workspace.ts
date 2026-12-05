@@ -83,10 +83,10 @@ const validationUrl = import.meta.env.PUBLIC_VALIDATION_API_URL
 // These fixtures begin with an impossible date and exercise only the result UI.
 const sample = { matching: "000000000027", mismatching: "000000000028" };
 const storageNotes = {
-  recorded: "Saved as an encrypted record.",
+  recorded: "Saved on the server.",
   skipped: "Double-check the number and try again.",
-  disabled: "Encrypted storage is currently unavailable.",
-  unconfirmed: "The validator could not confirm that the encrypted record was saved.",
+  disabled: "Server-side storage is currently unavailable.",
+  unconfirmed: "The validator could not confirm that the record was saved.",
 };
 let pendingCheck: AbortController | undefined;
 
