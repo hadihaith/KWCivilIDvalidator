@@ -13,6 +13,12 @@ npm run dev
 
 Run `npm run build` to create the static site in `dist/`. Use `npm run preview` to serve that build locally.
 
+## Deploy to GitHub Pages
+
+The [deploy workflow](.github/workflows/deploy.yml) builds the static site and publishes it on pushes to `main`. It can also run manually from the repository's Actions tab. In the repository's Pages settings, use **GitHub Actions** as the publishing source and `civilid.hadihaidar.tech` as the custom domain.
+
+In the DNS zone for `hadihaidar.tech`, point the `civilid` CNAME to `hadihaith.github.io`. Enable HTTPS in Pages after GitHub provisions the certificate. [GitHub Pages custom domain setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
+
 ## Frontend preview
 
 - **Validate ID** checks the input format and accepts Western, Arabic-Indic, and Eastern Arabic-Indic numerals. The worked examples show matching and mismatching checksums for synthetic inputs. Other numbers show that the live check is unavailable.
@@ -40,7 +46,7 @@ A passing checksum confirms that the digits follow the checksum rule. Confirming
 
 ## Backend handoff
 
-Django will live in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and is intended for PythonAnywhere. Connect the form handlers in `src/scripts/workspace.ts` once Django's API is defined. The live validation response can supply the checksum verdict and breakdown. The lookup response can supply the candidate results. Keep checksum processing, candidate search, and Supabase statistics integration in Django.
+Django lives in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and targets Vercel. The Astro frontend targets GitHub Pages. The validation endpoint, `POST /api/v1/validate/`, returns the checksum verdict and breakdown. Django handles optional Appwrite statistics. The Astro form still uses the frontend preview while the API connection and live reverse lookup are pending.
 
 ## Reference
 
