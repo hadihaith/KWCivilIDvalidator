@@ -13,7 +13,7 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Check a Kuwait Civil ID checksum and preview a date-of-birth candidate search." />
+    <meta name="description" content="Check a Kuwait Civil ID checksum or find checksum-valid candidates by birth date." />
     <meta name="theme-color" content="#f0eff7" />
     <link rel="icon" type="image/svg+xml" href={`${homepage}favicon.svg`} />
     <title>Kuwait Civil ID Validator</title>
@@ -36,7 +36,7 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
       <section class="hero" aria-labelledby="page-title">
         <div class="hero-copy">
           <h1 id="page-title">Kuwait Civil ID<br /><span>Validator</span></h1>
-          <p>Check the 12-digit checksum, or preview a candidate search by date of birth.</p>
+          <p>Check the 12-digit checksum or find possible Civil ID numbers by birth date.</p>
         </div>
         <CardIllustration />
       </section>
@@ -104,21 +104,21 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
                 <span class="panel-icon"><Icon name="calendar" size={21} /></span>
                 <div>
                   <h2>Search by birth date</h2>
-                  <p>Preview the list of possible checksum matches.</p>
+                  <p>Find numbers with the birth-date prefix and a matching check digit.</p>
                 </div>
               </div>
               <div class="field">
                 <label for="birth-date">Date of birth</label>
                 <div class="input-frame">
                   <span class="input-icon"><Icon name="calendar" size={19} /></span>
-                  <input id="birth-date" type="date" autocomplete="off" aria-describedby="date-hint date-error" required />
+                  <input id="birth-date" type="date" min="1900-01-01" autocomplete="off" aria-describedby="date-hint date-error" required />
                 </div>
-                <p class="field-hint" id="date-hint">Choose a date on or before today.</p>
+                <p class="field-hint" id="date-hint">Choose a date from January 1, 1900 through today in Kuwait.</p>
                 <p class="field-error" id="date-error" hidden></p>
               </div>
               <div class="form-actions">
-                <button class="primary-button" type="submit"><Icon name="list" size={19} /> Preview candidates</button>
-                <button class="text-button" type="button" data-date-example>Try an example</button>
+                <button class="primary-button" type="submit"><Icon name="list" size={19} /> Find candidates</button>
+                <button class="text-button" type="button" data-date-example>Use example date</button>
               </div>
             </fieldset>
           </form>
@@ -126,13 +126,13 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
           <div class="result-card">
             <div class="result-heading">
               <h3>Candidate results</h3>
-              <span class="status-pill" data-status>Awaiting input</span>
+              <span class="status-pill" data-status role="status">Awaiting input</span>
             </div>
-            <div class="result-content" data-result aria-live="polite" aria-atomic="true">
+            <div class="result-content" data-result>
               <div class="result-empty">
                 <span class="empty-icon"><Icon name="list" size={27} /></span>
-                <h4>Ready to preview</h4>
-                <p>Choose a birth date to see the candidate list layout.</p>
+                <h4>Ready to search</h4>
+                <p>Choose a birth date to see possible Civil ID numbers.</p>
               </div>
             </div>
           </div>
@@ -215,20 +215,35 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
         <p data-unavailable-note>The validator could not respond. Try again in a moment.</p>
       </div>
     </template>
-    <template id="candidates-example">
+    <template id="reverse-loading">
+      <div class="result-empty">
+        <span class="empty-icon"><Icon name="list" size={26} /></span>
+        <h4>Calculating possible numbers</h4>
+      </div>
+    </template>
+    <template id="reverse-unavailable">
+      <div class="result-empty">
+        <span class="empty-icon"><Icon name="info" size={26} /></span>
+        <h4>Reverse lookup unavailable</h4>
+        <p data-unavailable-note>The search could not complete. Try again in a moment.</p>
+      </div>
+    </template>
+    <template id="reverse-results">
       <div class="result-detail">
         <div class="result-summary">
           <span class="detail-icon"><Icon name="list" size={22} /></span>
           <div>
-            <h4>Example candidates</h4>
-            <p>Masked samples show how results will appear once Django is connected.</p>
+            <h4>Prefix <code data-birth-prefix></code></h4>
+            <p>Each candidate passes the checksum. Only an official record can confirm issuance.</p>
           </div>
         </div>
-        <ul class="candidate-list" aria-label="Masked sample candidates">
-          {[1, 2, 3].map((number) => (
-            <li><span>Sample {number}</span><code aria-label="Masked number">•••• •••• ••••</code></li>
-          ))}
-        </ul>
+        <ul class="candidate-list" aria-label="Possible Civil ID numbers" data-candidate-list></ul>
+        <nav class="candidate-pages" aria-label="Candidate pages">
+          <button class="text-button" type="button" data-previous-page>Previous</button>
+          <p data-page-range role="status"></p>
+          <button class="text-button" type="button" data-next-page>Next</button>
+        </nav>
+        <button class="text-button result-action" type="button" data-download-candidates>Download all candidates</button>
       </div>
     </template>
 

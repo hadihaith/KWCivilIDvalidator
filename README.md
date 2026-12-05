@@ -1,6 +1,6 @@
 # Kuwait Civil ID Validator
 
-A static Astro frontend for exploring the Kuwait Civil ID checksum and previewing a reverse lookup by date of birth.
+A static Astro frontend for checking Kuwait Civil ID checksums and finding possible numbers by birth date.
 
 ## Run locally
 
@@ -22,9 +22,11 @@ In the DNS zone for `hadihaidar.tech`, point the `civilid` CNAME to `hadihaith.g
 ## Civil ID tools
 
 - **Validate ID** accepts Western, Arabic-Indic, and Eastern Arabic-Indic numerals and sends the normalized number to Django for a checksum verdict. Django saves matching IDs in a private Appwrite table.
-- **Reverse lookup** accepts a past or current birth date and shows a fixed set of masked sample rows.
+- **Reverse lookup** sends a birth date to Django and shows all 12-digit candidates with that date prefix and a matching checksum. Browse the results or download the complete list as a text file. Dates start on January 1, 1900. The lookup computes results without using the Appwrite table.
 
-The worked examples and reverse lookup preview run in the browser. Live validation requires HTTPS on the deployed site.
+The validation examples run in the browser. Both live tools require HTTPS on the deployed site.
+
+For example, June 4, 2005 yields the prefix `3050604`. The `3` encodes 2000–2099, followed by `05` for the year, `06` for the month, and `04` for the day. A leading `2` encodes 1900–1999. Django tries every four-digit serial and appends its check digit when the calculation yields a single digit.
 
 ## How the Civil ID checksum works
 
@@ -46,7 +48,7 @@ A passing checksum confirms that the digits follow the checksum rule. Confirming
 
 ## Backend handoff
 
-Django lives in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and runs on Vercel. The validation endpoint, `POST /api/v1/validate/`, returns the checksum verdict, breakdown, and storage status. Set `PUBLIC_VALIDATION_API_URL` in Astro to use a different endpoint for development.
+Django lives in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and runs on Vercel. `POST /api/v1/validate/` returns the checksum verdict, breakdown, and storage status. `POST /api/v1/reverse/` returns the birth-date prefix and full candidate list. Set `PUBLIC_VALIDATION_API_URL` and `PUBLIC_REVERSE_API_URL` in Astro to use different endpoints for development.
 
 ## Reference
 

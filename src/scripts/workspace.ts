@@ -65,6 +65,19 @@ function setFieldError(input: HTMLInputElement, message: string) {
   }
 }
 
+async function postJson(url: string, payload: Record<string, string>, signal: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    credentials: "omit",
+    redirect: "error",
+    signal,
+  });
+  if (!response.ok) throw new Error("API request failed");
+  return response.json();
+}
+
 function normalizeId(value: string) {
   return value
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
@@ -206,16 +219,7 @@ validationForm.addEventListener("submit", async (event) => {
   const timeout = window.setTimeout(() => check.abort(), 15_000);
 
   try {
-    const response = await fetch(validationUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ civil_id: number }),
-      credentials: "omit",
-      redirect: "error",
-      signal: check.signal,
-    });
-    if (!response.ok) throw new Error("Validation request failed");
-    const result: unknown = await response.json();
+    const result = await postJson(validationUrl, { civil_id: number }, check.signal);
     if (!isChecksumResult(result)) throw new Error("Unexpected validation response");
     if (pendingCheck === check) showChecksumResult(result);
   } catch {
@@ -232,31 +236,110 @@ validationForm.addEventListener("submit", async (event) => {
 const reverseForm = document.querySelector<HTMLFormElement>("#reverse-form")!;
 const birthDate = document.querySelector<HTMLInputElement>("#birth-date")!;
 const reverseResult = getResult("reverse-panel");
+const findButton = reverseForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
+const reverseUrl = import.meta.env.PUBLIC_REVERSE_API_URL
+  || "https://kwcivilid-woad.vercel.app/api/v1/reverse/";
 const kuwaitDateFormat = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Kuwait",
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
 });
+const candidatePageSize = 12;
+const formatCount = new Intl.NumberFormat("en");
+let pendingLookup: AbortController | undefined;
+
+interface CandidateResult {
+  prefix: string;
+  candidates: string[];
+}
+
+function isCandidateResult(value: unknown): value is CandidateResult {
+  if (!value || typeof value !== "object") return false;
+  const { prefix, candidates } = value as Record<string, unknown>;
+  return typeof prefix === "string"
+    && /^[23]\d{6}$/.test(prefix)
+    && Array.isArray(candidates)
+    && candidates.length > 0
+    && candidates.length <= 10_000
+    && candidates.every((id) => typeof id === "string" && /^\d{12}$/.test(id) && id.startsWith(prefix));
+}
+
+function downloadCandidates(candidates: string[], date: string) {
+  const file = new Blob([`${candidates.join("\n")}\n`], { type: "text/plain" });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `civil-id-candidates-${date}.txt`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function showCandidates({ prefix, candidates }: CandidateResult, date: string) {
+  const total = formatCount.format(candidates.length);
+  reverseResult.show("reverse-results", `${total} candidates`, (content) => {
+    content.querySelector("[data-birth-prefix]")!.textContent = prefix;
+    const list = content.querySelector("[data-candidate-list]")!;
+    const range = content.querySelector("[data-page-range]")!;
+    const previous = content.querySelector<HTMLButtonElement>("[data-previous-page]")!;
+    const next = content.querySelector<HTMLButtonElement>("[data-next-page]")!;
+    let start = 0;
+
+    function renderPage() {
+      const end = Math.min(start + candidatePageSize, candidates.length);
+      list.replaceChildren(...candidates.slice(start, end).map((id) => {
+        const item = document.createElement("li");
+        const code = document.createElement("code");
+        code.textContent = id;
+        item.append(code);
+        return item;
+      }));
+      range.textContent = `${formatCount.format(start + 1)}–${formatCount.format(end)} of ${total}`;
+      previous.setAttribute("aria-disabled", String(start === 0));
+      next.setAttribute("aria-disabled", String(end === candidates.length));
+    }
+
+    previous.addEventListener("click", () => {
+      if (start === 0) return;
+      start -= candidatePageSize;
+      renderPage();
+    });
+    next.addEventListener("click", () => {
+      if (start + candidatePageSize >= candidates.length) return;
+      start += candidatePageSize;
+      renderPage();
+    });
+    content.querySelector("[data-download-candidates]")!.addEventListener("click", () => {
+      downloadCandidates(candidates, date);
+    });
+    renderPage();
+  });
+}
 
 function setLatestBirthDate() {
-  birthDate.max = kuwaitDateFormat.format();
+  const today = kuwaitDateFormat.format();
+  birthDate.max = today < "2099-12-31" ? today : "2099-12-31";
 }
 setLatestBirthDate();
 
-birthDate.addEventListener("input", () => {
+function resetLookup() {
+  pendingLookup?.abort();
+  pendingLookup = undefined;
+  findButton.disabled = false;
   setFieldError(birthDate, "");
   reverseResult.reset();
-});
+}
+
+birthDate.addEventListener("input", resetLookup);
 
 reverseForm.querySelector<HTMLButtonElement>("[data-date-example]")!.addEventListener("click", () => {
-  birthDate.value = "2000-01-01";
-  setFieldError(birthDate, "");
-  reverseResult.show("candidates-example", "Preview only");
+  birthDate.value = "2005-06-04";
+  resetLookup();
 });
 
-reverseForm.addEventListener("submit", (event) => {
+reverseForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (pendingLookup) return;
   setLatestBirthDate();
 
   if (!birthDate.value || birthDate.validity.badInput) {
@@ -264,12 +347,46 @@ reverseForm.addEventListener("submit", (event) => {
     return;
   }
 
-  if (birthDate.validity.rangeOverflow) {
-    setFieldError(birthDate, "Choose a date on or before today.");
+  if (birthDate.validity.rangeUnderflow) {
+    setFieldError(birthDate, "Choose a date on or after January 1, 1900.");
     return;
   }
 
-  reverseResult.show("candidates-example", "Preview only");
+  if (birthDate.validity.rangeOverflow) {
+    setFieldError(birthDate, birthDate.max === "2099-12-31"
+      ? "Choose a date on or before December 31, 2099."
+      : "Choose a date on or before today in Kuwait.");
+    return;
+  }
+
+  if (!import.meta.env.DEV && location.protocol !== "https:") {
+    reverseResult.show("reverse-unavailable", "HTTPS required", (content) => {
+      content.querySelector("[data-unavailable-note]")!.textContent = "Open the HTTPS version of this site to send a birth date.";
+    });
+    return;
+  }
+
+  setFieldError(birthDate, "");
+  const date = birthDate.value;
+  const lookup = new AbortController();
+  pendingLookup = lookup;
+  findButton.disabled = true;
+  reverseResult.show("reverse-loading", "Searching");
+  const timeout = window.setTimeout(() => lookup.abort(), 15_000);
+
+  try {
+    const result = await postJson(reverseUrl, { birth_date: date }, lookup.signal);
+    if (!isCandidateResult(result)) throw new Error("Unexpected reverse lookup response");
+    if (pendingLookup === lookup) showCandidates(result, date);
+  } catch {
+    if (pendingLookup === lookup) reverseResult.show("reverse-unavailable", "Try again");
+  } finally {
+    window.clearTimeout(timeout);
+    if (pendingLookup === lookup) {
+      pendingLookup = undefined;
+      findButton.disabled = false;
+    }
+  }
 });
 
 for (const fieldset of workspace.querySelectorAll("fieldset")) {
