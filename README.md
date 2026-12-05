@@ -21,7 +21,7 @@ In the DNS zone for `hadihaidar.tech`, point the `civilid` CNAME to `hadihaith.g
 
 ## Civil ID tools
 
-- **Validate ID** accepts Western, Arabic-Indic, and Eastern Arabic-Indic numerals and sends the normalized number to Django for a checksum verdict. Django saves matching IDs in a private Appwrite table.
+- **Validate ID** accepts Western, Arabic-Indic, and Eastern Arabic-Indic numerals and sends the normalized number to Django. Django checks the encoded birth date and checksum, then saves numbers that pass both checks in a private Appwrite table.
 - **Reverse lookup** sends a birth date to Django and shows all 12-digit candidates with that date prefix and a matching checksum. Browse the results or download the complete list as a text file. Dates start on January 1, 1900. The lookup computes results without using the Appwrite table.
 
 The validation examples run in the browser. Both live tools require HTTPS on the deployed site.
@@ -46,9 +46,11 @@ Start with the June 4, 2005 prefix `3050604` and the example serial `1234`. Appl
 
 A passing checksum confirms that the digits follow the checksum rule. Confirming that a Civil ID was issued requires an official record.
 
+The validator also checks that the birth date uses a supported century digit and a real calendar date on or before today in Kuwait. For example, `222222222227` matches the checksum and fails validation because the encoded month is `22`.
+
 ## Backend handoff
 
-Django lives in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and runs on Vercel. `POST /api/v1/validate/` returns the checksum verdict, breakdown, and storage status. `POST /api/v1/reverse/` returns the birth-date prefix and full candidate list. Set `PUBLIC_VALIDATION_API_URL` and `PUBLIC_REVERSE_API_URL` in Astro to use different endpoints for development.
+Django lives in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and runs on Vercel. `POST /api/v1/validate/` returns the validation verdict, birth-date error, checksum breakdown, and storage status. `POST /api/v1/reverse/` returns the birth-date prefix and full candidate list. Set `PUBLIC_VALIDATION_API_URL` and `PUBLIC_REVERSE_API_URL` in Astro to use different endpoints for development.
 
 ## Reference
 

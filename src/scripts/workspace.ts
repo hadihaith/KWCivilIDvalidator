@@ -94,6 +94,11 @@ const validationUrl = import.meta.env.PUBLIC_VALIDATION_API_URL
   || "https://kwcivilid-woad.vercel.app/api/v1/validate/";
 
 const sample = { stem: "30506041234", weightedSum: 159, expectedDigit: 6, mismatchDigit: 7 };
+const birthDateNotes = {
+  unsupported_century: "The first digit must be 2 for 1900–1999 or 3 for 2000–2099.",
+  invalid_calendar_date: "The year, month, and day in digits 2–7 must form a valid calendar date.",
+  future_date: "The encoded birth date is after today in Kuwait.",
+};
 const storageNotes = {
   recorded: "Saved on the server.",
   skipped: "Double-check the number and try again.",
@@ -103,18 +108,21 @@ const storageNotes = {
 let pendingCheck: AbortController | undefined;
 let activeExample: string | undefined;
 
-interface ChecksumResult {
-  checksum_matches: boolean;
+interface ValidationResult {
+  valid: boolean;
+  birth_date_error: keyof typeof birthDateNotes | null;
   weighted_sum: number;
   expected_check_digit: number | null;
   entered_check_digit: number;
   statistics: keyof typeof storageNotes;
 }
 
-function isChecksumResult(value: unknown): value is ChecksumResult {
+function isValidationResult(value: unknown): value is ValidationResult {
   if (!value || typeof value !== "object") return false;
   const result = value as Record<string, unknown>;
-  return typeof result.checksum_matches === "boolean"
+  return typeof result.valid === "boolean"
+    && (result.birth_date_error === null || (typeof result.birth_date_error === "string"
+      && Object.hasOwn(birthDateNotes, result.birth_date_error)))
     && Number.isInteger(result.weighted_sum)
     && (result.expected_check_digit === null || Number.isInteger(result.expected_check_digit))
     && Number.isInteger(result.entered_check_digit)
@@ -133,19 +141,26 @@ function updateCount() {
   counter.textContent = `${count} / 12`;
 }
 
-function showChecksumResult(result: ChecksumResult, example = false) {
-  const matching = result.checksum_matches;
+function showValidationResult(result: ValidationResult, example = false) {
+  const passed = result.valid;
   const label = example ? "Worked example" : "Check complete";
-  const note = example
-    ? "Worked example using the June 4, 2005 birth-date prefix."
-    : result.expected_check_digit === null
-      ? "The calculated value cannot fit in one digit."
-      : storageNotes[result.statistics];
+  let title = passed ? "Checks passed" : "Checksum mismatch";
+  let note = storageNotes[result.statistics];
+
+  if (result.birth_date_error) {
+    title = "Invalid birth date";
+    note = birthDateNotes[result.birth_date_error];
+  } else if (example) {
+    title = passed ? "Checksum matches" : title;
+    note = "Worked example using the June 4, 2005 birth-date prefix.";
+  } else if (result.expected_check_digit === null) {
+    note = "The calculated value cannot fit in one digit.";
+  }
 
   validationResult.show("checksum-result", label, (content) => {
-    content.querySelector<HTMLElement>("[data-match-icon]")!.hidden = !matching;
-    content.querySelector<HTMLElement>("[data-mismatch-icon]")!.hidden = matching;
-    content.querySelector("[data-checksum-title]")!.textContent = matching ? "Checksum matches" : "Checksum mismatch";
+    content.querySelector<HTMLElement>("[data-match-icon]")!.hidden = !passed;
+    content.querySelector<HTMLElement>("[data-mismatch-icon]")!.hidden = passed;
+    content.querySelector("[data-checksum-title]")!.textContent = title;
     content.querySelector("[data-checksum-note]")!.textContent = note;
     content.querySelector("[data-weighted-sum]")!.textContent = String(result.weighted_sum);
     content.querySelector("[data-expected-digit]")!.textContent = String(result.expected_check_digit ?? "—");
@@ -154,9 +169,9 @@ function showChecksumResult(result: ChecksumResult, example = false) {
     if (example) {
       const toggle = content.querySelector<HTMLButtonElement>("[data-toggle-example]")!;
       toggle.hidden = false;
-      toggle.textContent = matching ? "Try a mismatch" : "Try a match";
+      toggle.textContent = passed ? "Try a mismatch" : "Try a match";
       toggle.addEventListener("click", () => {
-        showIdExample(!matching);
+        showIdExample(!passed);
         validationResult.element.querySelector<HTMLButtonElement>("[data-toggle-example]")!.focus();
       });
     }
@@ -170,8 +185,9 @@ function showIdExample(matching: boolean) {
   civilId.value = activeExample;
   updateCount();
   setFieldError(civilId, "");
-  showChecksumResult({
-    checksum_matches: matching,
+  showValidationResult({
+    valid: matching,
+    birth_date_error: null,
     weighted_sum: sample.weightedSum,
     expected_check_digit: sample.expectedDigit,
     entered_check_digit: enteredDigit,
@@ -220,8 +236,8 @@ validationForm.addEventListener("submit", async (event) => {
 
   try {
     const result = await postJson(validationUrl, { civil_id: number }, check.signal);
-    if (!isChecksumResult(result)) throw new Error("Unexpected validation response");
-    if (pendingCheck === check) showChecksumResult(result);
+    if (!isValidationResult(result)) throw new Error("Unexpected validation response");
+    if (pendingCheck === check) showValidationResult(result);
   } catch {
     if (pendingCheck === check) validationResult.show("live-unavailable", "Try again");
   } finally {
