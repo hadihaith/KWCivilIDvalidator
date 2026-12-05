@@ -14,7 +14,7 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Explore how Kuwait Civil ID checksums work and preview a date-of-birth candidate search." />
+    <meta name="description" content="Check a Kuwait Civil ID checksum and preview a date-of-birth candidate search." />
     <meta name="theme-color" content="#f0eff7" />
     <link rel="icon" type="image/svg+xml" href={`${homepage}favicon.svg`} />
     <title>Kuwait Civil ID Validator</title>
@@ -37,7 +37,7 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
       <section class="hero" aria-labelledby="page-title">
         <div class="hero-copy">
           <h1 id="page-title">Kuwait Civil ID<br /><span>Validator</span></h1>
-          <p>Explore how the 12-digit checksum works, or preview a candidate search by date of birth.</p>
+          <p>Check the 12-digit checksum, or preview a candidate search by date of birth.</p>
         </div>
         <CardIllustration />
       </section>
@@ -52,10 +52,9 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
               <Icon name="calendar" size={18} /> Reverse lookup
             </button>
           </div>
-          <span class="preview-label"><span></span> Frontend preview</span>
         </div>
 
-        <noscript><p class="noscript-note">Enable JavaScript to try the interactive previews.</p></noscript>
+        <noscript><p class="noscript-note">Enable JavaScript to use the Civil ID tools.</p></noscript>
 
         <section class="tool-panel" id="validate-panel" role="tabpanel" aria-labelledby="validate-tab">
           <form class="form-card" id="validate-form" autocomplete="off" novalidate>
@@ -64,7 +63,7 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
                 <span class="panel-icon"><Icon name="card" size={21} /></span>
                 <div>
                   <h2>Validate a Civil ID</h2>
-                  <p>Check the format and preview the checksum result.</p>
+                  <p>Check the number and see how its last digit was calculated.</p>
                 </div>
               </div>
               <div class="field">
@@ -74,7 +73,7 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
                   <input id="civil-id" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="0000 0000 0000" aria-describedby="id-hint id-error" required />
                   <span class="format-tag" id="id-count" aria-hidden="true">0 / 12</span>
                 </div>
-                <p class="field-hint" id="id-hint">Enter the 12 digits printed on the card.</p>
+                <p class="field-hint" id="id-hint">Enter your 12-digit Civil ID. The validator saves matches as encrypted records.</p>
                 <p class="field-error" id="id-error" hidden></p>
               </div>
               <div class="form-actions">
@@ -185,32 +184,37 @@ const homepage = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
 
     <footer class="site-footer shell">
       <span>Kuwait Civil ID Validator</span>
-      <span><Icon name="lock" size={15} /> This preview keeps entries in your browser.</span>
     </footer>
 
-    <template id="checksum-example">
+    <template id="checksum-result">
       <div class="result-detail">
         <div class="result-summary">
           <span class="detail-icon is-match" data-match-icon><Icon name="check" size={22} /></span>
           <span class="detail-icon is-mismatch" data-mismatch-icon hidden><Icon name="x" size={22} /></span>
           <div>
-            <h4 data-example-title></h4>
-            <p>Worked example using a synthetic number.</p>
+            <h4 data-checksum-title></h4>
+            <p data-checksum-note></p>
           </div>
         </div>
         <dl class="breakdown">
-          <div><dt>Weighted sum</dt><dd>4</dd></div>
-          <div><dt>Expected digit</dt><dd>7</dd></div>
-          <div><dt>Entered digit</dt><dd data-example-digit></dd></div>
+          <div><dt>Weighted sum</dt><dd data-weighted-sum></dd></div>
+          <div><dt>Expected digit</dt><dd data-expected-digit></dd></div>
+          <div><dt>Entered digit</dt><dd data-entered-digit></dd></div>
         </dl>
-        <button class="text-button result-action" type="button" data-toggle-example></button>
+        <button class="text-button result-action" type="button" data-toggle-example hidden></button>
+      </div>
+    </template>
+    <template id="live-checking">
+      <div class="result-empty">
+        <span class="empty-icon"><Icon name="scan" size={26} /></span>
+        <h4>Checking the checksum</h4>
       </div>
     </template>
     <template id="live-unavailable">
       <div class="result-empty">
         <span class="empty-icon"><Icon name="info" size={26} /></span>
-        <h4>Live check unavailable</h4>
-        <p>Your entry has 12 digits. Live checksum checks will be available once Django is connected.</p>
+        <h4>Check unavailable</h4>
+        <p data-unavailable-note>The validator could not respond. Try again in a moment.</p>
       </div>
     </template>
     <template id="candidates-example">

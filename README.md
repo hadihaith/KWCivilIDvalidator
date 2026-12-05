@@ -19,12 +19,12 @@ The [deploy workflow](.github/workflows/deploy.yml) builds the static site and p
 
 In the DNS zone for `hadihaidar.tech`, point the `civilid` CNAME to `hadihaith.github.io`. Enable HTTPS in Pages after GitHub provisions the certificate. [GitHub Pages custom domain setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
 
-## Frontend preview
+## Civil ID tools
 
-- **Validate ID** checks the input format and accepts Western, Arabic-Indic, and Eastern Arabic-Indic numerals. The worked examples show matching and mismatching checksums for synthetic inputs. Other numbers show that the live check is unavailable.
+- **Validate ID** accepts Western, Arabic-Indic, and Eastern Arabic-Indic numerals and sends the normalized number to Django for a checksum verdict. Django saves matches in a private Appwrite table as encrypted records.
 - **Reverse lookup** accepts a past or current birth date and shows a fixed set of masked sample rows.
 
-The current preview keeps form values in memory in the browser. It sends no validation or lookup requests and saves no entries.
+The worked examples and reverse lookup preview run in the browser. Live validation requires HTTPS on the deployed site.
 
 ## How the Civil ID checksum works
 
@@ -46,7 +46,7 @@ A passing checksum confirms that the digits follow the checksum rule. Confirming
 
 ## Backend handoff
 
-Django lives in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and targets Vercel. The Astro frontend targets GitHub Pages. The validation endpoint, `POST /api/v1/validate/`, returns the checksum verdict and breakdown. Django handles optional Appwrite statistics. The Astro form still uses the frontend preview while the API connection and live reverse lookup are pending.
+Django lives in the [backend repository](https://github.com/hadihaith/KWCivilIDvalidator_backend) and runs on Vercel. The validation endpoint, `POST /api/v1/validate/`, returns the checksum verdict, breakdown, and storage status. Set `PUBLIC_VALIDATION_API_URL` in Astro to use a different endpoint for development.
 
 ## Reference
 

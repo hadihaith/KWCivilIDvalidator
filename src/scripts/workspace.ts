@@ -76,34 +76,96 @@ const validationForm = document.querySelector<HTMLFormElement>("#validate-form")
 const civilId = document.querySelector<HTMLInputElement>("#civil-id")!;
 const counter = document.getElementById("id-count")!;
 const validationResult = getResult("validate-panel");
+const checkButton = validationForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
+const validationUrl = import.meta.env.PUBLIC_VALIDATION_API_URL
+  || "https://kwcivilid-woad.vercel.app/api/v1/validate/";
 
 // These fixtures begin with an impossible date and exercise only the result UI.
 const sample = { matching: "000000000027", mismatching: "000000000028" };
+const storageNotes = {
+  recorded: "Saved as an encrypted record.",
+  skipped: "Double-check the number and try again.",
+  disabled: "Encrypted storage is currently unavailable.",
+  unconfirmed: "The validator could not confirm that the encrypted record was saved.",
+};
+let pendingCheck: AbortController | undefined;
+
+interface ChecksumResult {
+  checksum_matches: boolean;
+  weighted_sum: number;
+  expected_check_digit: number | null;
+  entered_check_digit: number;
+  statistics: keyof typeof storageNotes;
+}
+
+function isChecksumResult(value: unknown): value is ChecksumResult {
+  if (!value || typeof value !== "object") return false;
+  const result = value as Record<string, unknown>;
+  return typeof result.checksum_matches === "boolean"
+    && Number.isInteger(result.weighted_sum)
+    && (result.expected_check_digit === null || Number.isInteger(result.expected_check_digit))
+    && Number.isInteger(result.entered_check_digit)
+    && typeof result.statistics === "string"
+    && Object.hasOwn(storageNotes, result.statistics);
+}
+
+function cancelPendingCheck() {
+  pendingCheck?.abort();
+  pendingCheck = undefined;
+  checkButton.disabled = false;
+}
 
 function updateCount() {
   const count = (normalizeId(civilId.value).match(/[0-9]/g) ?? []).length;
   counter.textContent = `${count} / 12`;
 }
 
-function showIdExample(matching: boolean) {
-  civilId.value = matching ? sample.matching : sample.mismatching;
-  updateCount();
-  setFieldError(civilId, "");
-  validationResult.show("checksum-example", "Worked example", (content) => {
+function showChecksumResult(result: ChecksumResult, example = false) {
+  const matching = result.checksum_matches;
+  const label = example ? "Worked example" : "Check complete";
+  const note = example
+    ? "Worked example using a synthetic number."
+    : result.expected_check_digit === null
+      ? "The calculated value cannot fit in one digit."
+      : storageNotes[result.statistics];
+
+  validationResult.show("checksum-result", label, (content) => {
     content.querySelector<HTMLElement>("[data-match-icon]")!.hidden = !matching;
     content.querySelector<HTMLElement>("[data-mismatch-icon]")!.hidden = matching;
-    content.querySelector("[data-example-title]")!.textContent = matching ? "Checksum matches" : "Checksum mismatch";
-    content.querySelector("[data-example-digit]")!.textContent = civilId.value.at(-1)!;
-    const toggle = content.querySelector<HTMLButtonElement>("[data-toggle-example]")!;
-    toggle.textContent = matching ? "Try a mismatch" : "Try a match";
-    toggle.addEventListener("click", () => {
-      showIdExample(!matching);
-      validationResult.element.querySelector<HTMLButtonElement>("[data-toggle-example]")!.focus();
-    });
+    content.querySelector("[data-checksum-title]")!.textContent = matching ? "Checksum matches" : "Checksum mismatch";
+    content.querySelector("[data-checksum-note]")!.textContent = note;
+    content.querySelector("[data-weighted-sum]")!.textContent = String(result.weighted_sum);
+    content.querySelector("[data-expected-digit]")!.textContent = String(result.expected_check_digit ?? "—");
+    content.querySelector("[data-entered-digit]")!.textContent = String(result.entered_check_digit);
+
+    if (example) {
+      const toggle = content.querySelector<HTMLButtonElement>("[data-toggle-example]")!;
+      toggle.hidden = false;
+      toggle.textContent = matching ? "Try a mismatch" : "Try a match";
+      toggle.addEventListener("click", () => {
+        showIdExample(!matching);
+        validationResult.element.querySelector<HTMLButtonElement>("[data-toggle-example]")!.focus();
+      });
+    }
   });
 }
 
+function showIdExample(matching: boolean) {
+  cancelPendingCheck();
+  civilId.value = matching ? sample.matching : sample.mismatching;
+  updateCount();
+  setFieldError(civilId, "");
+  showChecksumResult({
+    checksum_matches: matching,
+    weighted_sum: 4,
+    expected_check_digit: 7,
+    entered_check_digit: matching ? 7 : 8,
+    statistics: "skipped",
+  }, true);
+}
+
 civilId.addEventListener("input", () => {
+  cancelPendingCheck();
   updateCount();
   setFieldError(civilId, "");
   validationResult.reset();
@@ -113,8 +175,10 @@ validationForm.querySelector<HTMLButtonElement>("[data-id-example]")!.addEventLi
   showIdExample(true);
 });
 
-validationForm.addEventListener("submit", (event) => {
+validationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (pendingCheck) return;
+
   const number = normalizeId(civilId.value);
 
   if (!/^\d{12}$/.test(number)) {
@@ -127,7 +191,42 @@ validationForm.addEventListener("submit", (event) => {
     return;
   }
 
-  validationResult.show("live-unavailable", "Preview only");
+  if (!import.meta.env.DEV && location.protocol !== "https:") {
+    validationResult.show("live-unavailable", "HTTPS required", (content) => {
+      content.querySelector("[data-unavailable-note]")!.textContent = "Open the HTTPS version of this site to send a Civil ID.";
+    });
+    return;
+  }
+
+  setFieldError(civilId, "");
+  const check = new AbortController();
+  pendingCheck = check;
+  checkButton.disabled = true;
+  validationResult.show("live-checking", "Checking");
+  const timeout = window.setTimeout(() => check.abort(), 15_000);
+
+  try {
+    const response = await fetch(validationUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ civil_id: number }),
+      credentials: "omit",
+      redirect: "error",
+      signal: check.signal,
+    });
+    if (!response.ok) throw new Error("Validation request failed");
+    const result: unknown = await response.json();
+    if (!isChecksumResult(result)) throw new Error("Unexpected validation response");
+    if (pendingCheck === check) showChecksumResult(result);
+  } catch {
+    if (pendingCheck === check) validationResult.show("live-unavailable", "Try again");
+  } finally {
+    window.clearTimeout(timeout);
+    if (pendingCheck === check) {
+      pendingCheck = undefined;
+      checkButton.disabled = false;
+    }
+  }
 });
 
 const reverseForm = document.querySelector<HTMLFormElement>("#reverse-form")!;
