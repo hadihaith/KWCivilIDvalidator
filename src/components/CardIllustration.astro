@@ -1,0 +1,29 @@
+---
+import Icon from "./Icon.astro";
+---
+<div class="hero-art" aria-hidden="true">
+  <div class="art-grid"></div>
+  <div class="art-ring art-ring--outer"></div>
+  <div class="art-ring art-ring--inner"></div>
+  <div class="art-orbit art-orbit--one"></div>
+  <div class="art-orbit art-orbit--two"></div>
+  <span class="art-spark art-spark--one"><Icon name="spark" size={23} /></span>
+  <span class="art-spark art-spark--two"><Icon name="spark" size={13} /></span>
+  <div class="art-card-float">
+    <div class="art-card art-card--back"></div>
+    <div class="art-card art-card--front">
+      <div class="art-card-top">
+        <span class="kuwait-flag"><span></span></span>
+        <span>KUWAIT <strong>CIVIL ID</strong></span>
+        <span class="card-chip"></span>
+      </div>
+      <div class="art-card-details">
+        <div class="card-photo"><Icon name="user" size={36} /></div>
+        <div class="card-lines"><span></span><span></span><span></span></div>
+      </div>
+      <div class="art-card-number"><span>•••• &nbsp; •••• &nbsp; •••</span><b>•</b></div>
+      <span class="card-sheen"></span>
+    </div>
+    <div class="art-confirm"><Icon name="check" size={27} /></div>
+  </div>
+</div>
